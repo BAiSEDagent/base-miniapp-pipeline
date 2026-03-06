@@ -139,18 +139,28 @@ export async function POST() { return NextResponse.json({ ok: true }); }
   console.log(`✅ Scaffold created: ${root}`);
 }
 
+async function biblePlan() {
+  const name = args[1] || 'my-base-miniapp';
+  const outPath = getArg('--out', path.join(process.cwd(), `${name}-build-plan.md`));
+  const content = `# ${name} — Base Mini App Build Plan\n\n## Auto-complete technical checklist\n- [ ] Scaffold app shell + manifest + webhook route\n- [ ] Implement accountAssociation in /.well-known/farcaster.json\n- [ ] Complete frame metadata (primaryCategory, tags, og fields, webhookUrl)\n- [ ] Wire wallet auth and keep flow in-app\n- [ ] Sponsor tx path via paymaster + fallback\n- [ ] Batch tx where applicable (EIP-5792)\n- [ ] Run preflight\n- [ ] Run verify against deployed URL\n- [ ] Run submit-ready and resolve blockers\n\n## ONLY remaining for UI/UX review\n- [ ] Visual direction and hierarchy\n- [ ] Microcopy tone and onboarding script\n- [ ] Empty/loading/error state polish\n- [ ] Motion tuning and tactile feel\n\n## Command flow\n\n\`\`\`bash\nbase-miniapp create-base-miniapp ${name}\nbase-miniapp preflight\nbase-miniapp verify --url https://${name}.vercel.app\nbase-miniapp can-submit --url https://${name}.vercel.app\n\`\`\`\n`;
+  await fs.writeFile(outPath, content);
+  console.log(`✅ Build plan written: ${outPath}`);
+}
+
 (async () => {
   try {
     if (cmd === 'preflight') return await preflight();
     if (cmd === 'verify') return await verify();
     if (cmd === 'submit-ready' || cmd === 'can-submit') return await submitReady();
     if (cmd === 'create-base-miniapp') return await scaffold();
+    if (cmd === 'bible-plan') return await biblePlan();
 
     console.log('Usage:');
     console.log('  base-miniapp create-base-miniapp <name>');
     console.log('  base-miniapp preflight [--manifest <path>]');
     console.log('  base-miniapp verify --url <https://app.vercel.app>');
     console.log('  base-miniapp submit-ready --url <https://app.vercel.app>');
+    console.log('  base-miniapp bible-plan <name> [--out ./plan.md]');
     process.exit(1);
   } catch (err) {
     console.error(`❌ ${err.message}`);

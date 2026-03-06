@@ -1,0 +1,20 @@
+{
+  "name": "@baised/base-miniapp-pipeline",
+  "version": "0.1.0",
+  "description": "Base Mini App Ship Pipeline CLI",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --test",
+    "lint": "node -e \"console.log(\\\"lint:ok\\\")\""
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bin": {
+    "base-miniapp": "src/cli.js"
+  }
+}

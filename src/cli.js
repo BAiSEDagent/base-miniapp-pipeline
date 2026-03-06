@@ -22,11 +22,39 @@ async function readJson(file) {
 }
 
 async function fetchJson(url) {
-  const res = await fetch(url, { headers: { 'accept': 'application/json' } });
+  const res = await fetch(url, { headers: { accept: 'application/json' } });
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch {}
   return { status: res.status, ok: res.ok, json, text };
+}
+
+function classifyGates(json, status) {
+  const submitBlockers = [];
+  const featureRisks = [];
+  const growthGaps = [];
+
+  if (status !== 200) submitBlockers.push('manifest not reachable (non-200)');
+  if (!json) submitBlockers.push('manifest invalid JSON');
+  if (!json) return { submitBlockers, featureRisks, growthGaps };
+
+  const valid = validateManifest(json);
+  submitBlockers.push(...valid.errors);
+
+  const frame = json.frame ?? {};
+  if (!frame.primaryCategory) submitBlockers.push('frame.primaryCategory missing');
+  if (!Array.isArray(frame.tags) || frame.tags.length === 0) submitBlockers.push('frame.tags missing');
+
+  if (!frame.description) featureRisks.push('frame.description missing');
+  if (!frame.screenshotUrls || frame.screenshotUrls.length === 0) featureRisks.push('frame.screenshotUrls missing');
+  if (!frame.heroImageUrl) featureRisks.push('frame.heroImageUrl missing');
+  if (!frame.ogTitle || !frame.ogDescription || !frame.ogImageUrl) featureRisks.push('og fields incomplete');
+  if (!frame.webhookUrl) featureRisks.push('frame.webhookUrl missing');
+
+  if (!frame.tagline) growthGaps.push('frame.tagline missing');
+  if (!frame.imageUrl) growthGaps.push('frame.imageUrl missing (embed conversion risk)');
+
+  return { submitBlockers, featureRisks, growthGaps };
 }
 
 async function preflight() {
@@ -81,23 +109,22 @@ async function submitReady() {
   const manifestUrl = `${url.replace(/\/$/, '')}/.well-known/farcaster.json`;
   const out = await fetchJson(manifestUrl);
 
-  const blockers = [];
-  if (out.status !== 200) blockers.push('manifest not reachable (non-200)');
-  if (!out.json) blockers.push('manifest invalid JSON');
+  const { submitBlockers, featureRisks, growthGaps } = classifyGates(out.json, out.status);
+  const pass = submitBlockers.length === 0;
 
-  if (out.json) {
-    const valid = validateManifest(out.json);
-    blockers.push(...valid.errors);
-    const frame = out.json.frame ?? {};
-    if (!frame.primaryCategory) blockers.push('frame.primaryCategory missing');
-    if (!Array.isArray(frame.tags) || frame.tags.length === 0) blockers.push('frame.tags missing');
-    if (!frame.description) blockers.push('frame.description missing');
-    if (!frame.screenshotUrls || frame.screenshotUrls.length === 0) blockers.push('frame.screenshotUrls missing');
-  }
-
-  const pass = blockers.length === 0;
   console.log(pass ? 'PASS — YES: submit now' : 'FAIL — NO: fix blockers');
-  blockers.forEach((b) => console.log(`- ${b}`));
+  console.log('\nSUBMIT BLOCKER:');
+  if (!submitBlockers.length) console.log('- none');
+  submitBlockers.forEach((b) => console.log(`- ${b}`));
+
+  console.log('\nFEATURE RISK:');
+  if (!featureRisks.length) console.log('- none');
+  featureRisks.forEach((b) => console.log(`- ${b}`));
+
+  console.log('\nGROWTH GAP:');
+  if (!growthGaps.length) console.log('- none');
+  growthGaps.forEach((b) => console.log(`- ${b}`));
+
   if (!pass) process.exit(1);
 }
 
@@ -139,28 +166,29 @@ export async function POST() { return NextResponse.json({ ok: true }); }
   console.log(`✅ Scaffold created: ${root}`);
 }
 
-async function biblePlan() {
+async function shipbookPlan() {
   const name = args[1] || 'my-base-miniapp';
   const outPath = getArg('--out', path.join(process.cwd(), `${name}-build-plan.md`));
-  const content = `# ${name} — Base Mini App Build Plan\n\n## Auto-complete technical checklist\n- [ ] Scaffold app shell + manifest + webhook route\n- [ ] Implement accountAssociation in /.well-known/farcaster.json\n- [ ] Complete frame metadata (primaryCategory, tags, og fields, webhookUrl)\n- [ ] Wire wallet auth and keep flow in-app\n- [ ] Sponsor tx path via paymaster + fallback\n- [ ] Batch tx where applicable (EIP-5792)\n- [ ] Run preflight\n- [ ] Run verify against deployed URL\n- [ ] Run submit-ready and resolve blockers\n\n## ONLY remaining for UI/UX review\n- [ ] Visual direction and hierarchy\n- [ ] Microcopy tone and onboarding script\n- [ ] Empty/loading/error state polish\n- [ ] Motion tuning and tactile feel\n\n## Command flow\n\n\`\`\`bash\nbase-miniapp create-base-miniapp ${name}\nbase-miniapp preflight\nbase-miniapp verify --url https://${name}.vercel.app\nbase-miniapp can-submit --url https://${name}.vercel.app\n\`\`\`\n`;
+  const content = `# ${name} — Base Mini App Engineering Playbook Plan\n\n## Auto-complete technical checklist\n- [ ] Scaffold app shell + manifest + webhook route\n- [ ] Implement accountAssociation in /.well-known/farcaster.json\n- [ ] Complete frame metadata (primaryCategory, tags, og fields, webhookUrl)\n- [ ] Wire wallet auth and keep flow in-app\n- [ ] Sponsor tx path via paymaster + fallback\n- [ ] Batch tx where applicable (EIP-5792)\n- [ ] Run preflight\n- [ ] Run verify against deployed URL\n- [ ] Run submit-ready and resolve blockers\n\n## ONLY remaining for UI/UX review\n- [ ] Visual direction and hierarchy\n- [ ] Microcopy tone and onboarding script\n- [ ] Empty/loading/error state polish\n- [ ] Motion tuning and tactile feel\n\n## Command flow\n\n\`\`\`bash\nbase-miniapp create-base-miniapp ${name}\nbase-miniapp preflight\nbase-miniapp verify --url https://${name}.vercel.app\nbase-miniapp can-submit --url https://${name}.vercel.app\n\`\`\`\n`;
   await fs.writeFile(outPath, content);
-  console.log(`✅ Build plan written: ${outPath}`);
+  console.log(`✅ Shipbook plan written: ${outPath}`);
 }
 
 (async () => {
   try {
     if (cmd === 'preflight') return await preflight();
     if (cmd === 'verify') return await verify();
-    if (cmd === 'submit-ready' || cmd === 'can-submit') return await submitReady();
+    if (cmd === 'submit-ready' || cmd === 'can-submit' || cmd === 'ship-report') return await submitReady();
     if (cmd === 'create-base-miniapp') return await scaffold();
-    if (cmd === 'bible-plan') return await biblePlan();
+    if (cmd === 'shipbook-plan' || cmd === 'bible-plan') return await shipbookPlan();
 
     console.log('Usage:');
     console.log('  base-miniapp create-base-miniapp <name>');
     console.log('  base-miniapp preflight [--manifest <path>]');
     console.log('  base-miniapp verify --url <https://app.vercel.app>');
     console.log('  base-miniapp submit-ready --url <https://app.vercel.app>');
-    console.log('  base-miniapp bible-plan <name> [--out ./plan.md]');
+    console.log('  base-miniapp ship-report --url <https://app.vercel.app>');
+    console.log('  base-miniapp shipbook-plan <name> [--out ./plan.md]');
     process.exit(1);
   } catch (err) {
     console.error(`❌ ${err.message}`);

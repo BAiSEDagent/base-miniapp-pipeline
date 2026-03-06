@@ -1,4 +1,4 @@
-# Base Mini App Bible (v0)
+# Base Mini App Engineering Playbook (v0)
 
 Deterministic build path so shipping a mini app becomes repeatable.
 

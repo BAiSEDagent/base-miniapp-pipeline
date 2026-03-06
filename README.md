@@ -10,6 +10,8 @@ base-miniapp preflight [--manifest public/.well-known/farcaster.json]
 base-miniapp verify --url https://your-app.vercel.app
 base-miniapp submit-ready --url https://your-app.vercel.app
 base-miniapp can-submit --url https://your-app.vercel.app
+base-miniapp ship-report --url https://your-app.vercel.app
+base-miniapp shipbook-plan <name>
 ```
 
 ## What it checks
@@ -20,7 +22,13 @@ base-miniapp can-submit --url https://your-app.vercel.app
 - local asset presence (for known frame image urls)
 - live manifest fetch + JSON parse
 - webhook health check
-- submit blocker report (green/red)
+- submit blocker report with buckets:
+  - SUBMIT BLOCKER
+  - FEATURE RISK
+  - GROWTH GAP
+
+## Playbook
+- `docs/BASE_MINIAPP_ENGINEERING_PLAYBOOK.md`
 
 ## Taxonomy (Phase 1)
 - `base-contracts`
